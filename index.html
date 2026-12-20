@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 학교 급식 & 건강한 식생활 미션</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 가독성 좋은 한글 폰트 (Jua & Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #ecfdf5 0%, #fef9c3 50%, #e0f2fe 100%);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-title {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 체크된 식품군 카드 효과 */
+        .food-group-check:checked + label {
+            border-color: #10b981;
+            background-color: #d1fae5;
+            transform: scale(1.02);
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.2);
+        }
+        .food-group-check:checked + label .check-badge {
+            opacity: 1;
+        }
+        /* 별점 호버 및 활성 */
+        .star-btn {
+            transition: transform 0.15s ease;
+        }
+        .star-btn:hover {
+            transform: scale(1.2);
+        }
+        .card-shadow {
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+        /* 스크롤바 깔끔하게 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 pb-12">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">🍱</span>
+                <h1 class="font-title text-xl sm:text-2xl tracking-wide">우리 학교 급식 & 식생활 미션</h1>
+            </div>
+            <button id="openSearchModalBtn" class="bg-emerald-700 hover:bg-emerald-800 text-xs sm:text-sm px-3 py-1.5 rounded-full font-medium transition flex items-center space-x-1">
+                <span>🔍</span>
+                <span id="headerSchoolName">학교 검색</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+        <!-- 1. 학교 정보 & 날짜 선택 바 -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 card-shadow border-2 border-emerald-100">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs text-emerald-600 font-bold mb-0.5">선택된 학교</div>
+                    <div class="flex items-center space-x-2">
+                        <h2 id="selectedSchoolDisplay" class="font-title text-xl text-slate-800">학교를 먼저 검색해 주세요</h2>
+                        <button id="changeSchoolBtn" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-full transition">변경</button>
+                    </div>
+                    <p id="selectedSchoolAddr" class="text-xs text-slate-400 mt-0.5"></p>
+                </div>
+
+                <!-- 날짜 컨트롤 -->
+                <div class="flex items-center bg-emerald-50 rounded-2xl p-1.5 border border-emerald-200 self-start sm:self-center">
+                    <button id="prevDayBtn" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-100 text-emerald-700 font-bold shadow-sm transition" title="이전 날">◀</button>
+                    <input type="date" id="datePicker" class="bg-transparent px-3 py-1 text-sm sm:text-base font-bold text-emerald-900 focus:outline-none cursor-pointer">
+                    <button id="nextDayBtn" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-100 text-emerald-700 font-bold shadow-sm transition" title="다음 날">▶</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 오늘의 급식 메뉴 카드 -->
+        <section class="bg-white rounded-3xl p-5 card-shadow border-2 border-amber-100">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl">🍲</span>
+                    <h2 class="font-title text-xl text-amber-800">오늘의 급식 식단</h2>
+                </div>
+                <span id="calorieBadge" class="hidden bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">0 kcal</span>
+            </div>
+
+            <!-- 메뉴 리스트 영역 -->
+            <div id="mealContainer" class="min-h-[120px]">
+                <div class="text-center py-8 text-slate-400 text-sm">
+                    상단의 <b class="text-emerald-600">학교 검색</b> 버튼을 눌러 우리 학교를 찾아보세요!
+                </div>
+            </div>
+
+            <!-- 알레르기 안내 접기/펼치기 -->
+            <div class="mt-4 pt-3 border-t border-slate-100">
+                <button id="toggleAllergyGuide" class="text-xs font-bold text-slate-500 hover:text-emerald-600 flex items-center space-x-1 transition">
+                    <span>ℹ️ 알레르기 번호 안내표 보기</span>
+                    <span id="allergyArrow">▼</span>
+                </button>
+                <div id="allergyGuideBox" class="hidden mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl">
+                    <!-- JS로 1~19번 알레르기 안내 생성 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 건강한 식생활: 식품구성자전거 미션 -->
+        <section class="bg-white rounded-3xl p-5 card-shadow border-2 border-sky-100">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl">🚲</span>
+                    <h2 class="font-title text-xl text-sky-800">식품구성자전거 미션</h2>
+                </div>
+                <span id="missionCountBadge" class="bg-sky-100 text-sky-700 text-xs font-bold px-3 py-1 rounded-full">0 / 6 체크</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mb-4">오늘 급식에서 먹은(또는 먹을) 식품군을 직접 찾아 콕! 체크해 보세요.</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="foodGroupGrid">
+                <!-- 1. 곡류 -->
+                <div>
+                    <input type="checkbox" id="fg-grain" value="곡류" class="hidden food-group-check">
+                    <label for="fg-grain" class="cursor-pointer block relative rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-center transition">
+                        <span class="check-badge opacity-0 absolute top-2 right-2 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold transition">✔</span>
+                        <div class="text-3xl mb-1">🍚</div>
+                        <div class="font-bold text-sm text-amber-900">곡류</div>
+                        <div class="text-[11px] text-amber-700/80">밥, 빵, 면, 감자 등</div>
+                    </label>
+                </div>
+                <!-- 2. 고기·생선·달걀·콩류 -->
+                <div>
+                    <input type="checkbox" id="fg-protein" value="고기·생선·달걀·콩류" class="hidden food-group-check">
+                    <label for="fg-protein" class="cursor-pointer block relative rounded-2xl border-2 border-rose-200 bg-rose-50 p-3 text-center transition">
+                        <span class="check-badge opacity-0 absolute top-2 right-2 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold transition">✔</span>
+                        <div class="text-3xl mb-1">🍗</div>
+                        <div class="font-bold text-sm text-rose-900">고기·생선·달걀·콩</div>
+                        <div class="text-[11px] text-rose-700/80">불고기, 생선, 두부 등</div>
+                    </label>
+                </div>
+                <!-- 3. 채소류 -->
+                <div>
+                    <input type="checkbox" id="fg-veg" value="채소류" class="hidden food-group-check">
+                    <label for="fg-veg" class="cursor-pointer block relative rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-3 text-center transition">
+                        <span class="check-badge opacity-0 absolute top-2 right-2 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold transition">✔</span>
+                        <div class="text-3xl mb-1">🥦</div>
+                        <div class="font-bold text-sm text-emerald-900">채소류</div>
+                        <div class="text-[11px] text-emerald-700/80">김치, 나물, 샐러드 등</div>
+                    </label>
+                </div>
+                <!-- 4. 과일류 -->
+                <div>
+                    <input type="checkbox" id="fg-fruit" value="과일류" class="hidden food-group-check">
+                    <label for="fg-fruit" class="cursor-pointer block relative rounded-2xl border-2 border-orange-200 bg-orange-50 p-3 text-center transition">
+                        <span class="check-badge opacity-0 absolute top-2 right-2 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold transition">✔</span>
+                        <div class="text-3xl mb-1">🍎</div>
+                        <div class="font-bold text-sm text-orange-900">과일류</div>
+                        <div class="text-[11px] text-orange-700/80">사과, 귤, 방울토마토 등</div>
+                    </label>
+                </div>
+                <!-- 5. 우유·유제품류 -->
+                <div>
+                    <input type="checkbox" id="fg-dairy" value="우유·유제품류" class="hidden food-group-check">
+                    <label for="fg-dairy" class="cursor-pointer block relative rounded-2xl border-2 border-sky-200 bg-sky-50 p-3 text-center transition">
+                        <span class="check-badge opacity-0 absolute top-2 right-2 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold transition">✔</span>
+                        <div class="text-3xl mb-1">🥛</div>
+                        <div class="font-bold text-sm text-sky-900">우유·유제품류</div>
+                        <div class="text-[11px] text-sky-700/80">우유, 요구르트, 치즈 등</div>
+                    </label>
+                </div>
+                <!-- 6. 유지·당류 (적절히!) -->
+                <div>
+                    <input type="checkbox" id="fg-water" value="물·건강한 간식" class="hidden food-group-check">
+                    <label for="fg-water" class="cursor-pointer block relative rounded-2xl border-2 border-indigo-200 bg-indigo-50 p-3 text-center transition">
+                        <span class="check-badge opacity-0 absolute top-2 right-2 bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold transition">✔</span>
+                        <div class="text-3xl mb-1">💧</div>
+                        <div class="font-bold text-sm text-indigo-900">물 충분히 마시기</div>
+                        <div class="text-[11px] text-indigo-700/80">튼튼한 몸을 위한 수분</div>
+                    </label>
+                </div>
+            </div>
+
+            <div id="missionFeedback" class="mt-3 text-center text-sm font-bold text-sky-600 hidden">
+                🎉 골고루 먹는 건강한 어린이! 정말 멋져요!
+            </div>
+        </section>
+
+        <!-- 4. 나의 식사 일기 & 잔반 체크 & 별점 평가 -->
+        <section class="bg-white rounded-3xl p-5 card-shadow border-2 border-purple-100 space-y-4">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">📝</span>
+                <h2 class="font-title text-xl text-purple-800">나의 식사 일기 & 스스로 평가</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- 이름 입력 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">이름 (또는 별명)</label>
+                    <input type="text" id="studentName" placeholder="예: 김민수" class="w-full rounded-xl border-2 border-slate-200 px-3 py-2 text-sm focus:border-purple-400 focus:outline-none">
+                </div>
+
+                <!-- 잔반 개수 체크 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">오늘 남긴 반찬(잔반) 개수</label>
+                    <div class="flex items-center space-x-2">
+                        <button id="leftoverMinus" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+                        <div class="flex-grow text-center bg-purple-50 border-2 border-purple-100 rounded-xl py-1.5 font-bold text-purple-800">
+                            <span id="leftoverCount">0</span>개 <span id="leftoverMsg" class="text-xs font-normal text-emerald-600 ml-1">(싹싹 다 먹었어요!)</span>
+                        </div>
+                        <button id="leftoverPlus" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 식습관 별점 평가 -->
+            <div class="bg-slate-50 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span class="text-sm font-bold text-slate-700">오늘 나의 식습관 점수는?</span>
+                <div class="flex items-center space-x-1" id="starContainer">
+                    <button class="star-btn text-2xl text-slate-300" data-star="1">★</button>
+                    <button class="star-btn text-2xl text-slate-300" data-star="2">★</button>
+                    <button class="star-btn text-2xl text-slate-300" data-star="3">★</button>
+                    <button class="star-btn text-2xl text-slate-300" data-star="4">★</button>
+                    <button class="star-btn text-2xl text-slate-300" data-star="5">★</button>
+                    <span id="starLabel" class="text-xs text-amber-600 font-bold ml-2">별점을 눌러주세요</span>
+                </div>
+            </div>
+
+            <!-- 짧은 식사 일기 -->
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">오늘 급식 소감 & 건강한 식생활 다짐</label>
+                <textarea id="mealDiary" rows="2" placeholder="예: 오늘은 시금치나물이 조금 썼지만 끝까지 다 먹었다! 내일도 골고루 먹어야지." class="w-full rounded-xl border-2 border-slate-200 px-3 py-2 text-sm focus:border-purple-400 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <span id="saveStatus" class="text-xs text-emerald-600 font-bold opacity-0 transition-opacity">✅ 오늘의 기록이 저장되었어요!</span>
+                <button id="saveDiaryBtn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-sm transition">
+                    💾 기록 저장하기
+                </button>
+            </div>
+        </section>
+
+        <!-- 5. 오늘의 식생활 교육 상식 -->
+        <section class="bg-gradient-to-r from-emerald-500 to-teal-500 rounded-3xl p-5 text-white card-shadow">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-2 mb-2">
+                    <span class="text-2xl">💡</span>
+                    <h2 class="font-title text-lg sm:text-xl">오늘의 식생활 교육 상식</h2>
+                </div>
+                <button id="nextTipBtn" class="bg-white/20 hover:bg-white/30 text-xs px-3 py-1 rounded-full transition">다른 상식 보기 🔄</button>
+            </div>
+            <p id="tipContent" class="text-sm sm:text-base leading-relaxed text-emerald-50 font-medium">
+                밥을 꼭꼭 30번씩 씹어 먹으면 소화가 잘 되고, 우리 뇌가 배부르다는 신호를 잘 받아 과식을 예방할 수 있어요!
+            </p>
+        </section>
+
+    </main>
+
+    <!-- 학교 검색 모달 -->
+    <div id="searchModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border-2 border-emerald-200 flex flex-col max-h-[85vh]">
+            <div class="bg-emerald-600 text-white p-4 flex items-center justify-between">
+                <h3 class="font-title text-xl">🏫 우리 학교 검색</h3>
+                <button id="closeSearchModalBtn" class="text-white/80 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+            <div class="p-4 border-b border-slate-100">
+                <div class="flex space-x-2">
+                    <input type="text" id="schoolSearchInput" placeholder="학교 이름 입력 (예: 영통초등학교)" class="flex-grow border-2 border-slate-200 rounded-xl px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                    <button id="doSearchBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-sm transition whitespace-nowrap">검색</button>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1.5">* 나이스(NEIS) 교육정보 개방 포털 실시간 데이터를 불러옵니다.</p>
+            </div>
+            <div id="searchResults" class="p-3 overflow-y-auto flex-grow space-y-2 min-h-[160px]">
+                <div class="text-center text-slate-400 text-sm py-8">학교 이름을 입력하고 검색 버튼을 눌러주세요.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 알레르기 번호(1~19번) 매핑 테이블 (식약처/나이스 표준)
+        const ALLERGY_MAP = {
+            1: "난류(달걀)", 2: "우유", 3: "메밀", 4: "땅콩", 5: "대두(콩)",
+            6: "밀", 7: "고등어", 8: "게", 9: "새우", 10: "돼지고기",
+            11: "복숭아", 12: "토마토", 13: "아황산류", 14: "호두", 15: "닭고기",
+            16: "쇠고기", 17: "오징어", 18: "조개류", 19: "잣"
+        };
+
+        // 식생활 교육 상식 목록
+        const NUTRITION_TIPS = [
+            "밥을 꼭꼭 30번씩 씹어 먹으면 소화가 잘 되고, 뇌가 배부름을 잘 느껴 과식을 예방할 수 있어요!",
+            "식품을 고르게 먹는 방법을 자전거 바퀴로 나타낸 것이 '식품구성자전거'예요. 뒷바퀴에 5가지 식품군이 들어있고, 앞바퀴에는 '물'이 있답니다.",
+            "알록달록한 채소와 과일(파이토케미컬)을 매일 먹으면 우리 몸을 지켜주는 면역력이 튼튼해져요!",
+            "아침밥을 챙겨 먹으면 뇌에 에너지가 공급되어 오전 수업 시간에 집중력이 훨씬 좋아져요.",
+            "가공식품이나 탄산음료 대신 깨끗한 물을 자주 마시면 피부도 건강해지고 충치도 예방할 수 있어요.",
+            "식사 전 30초 동안 비누로 손을 꼼꼼히 씻으면 식중독을 일으키는 나쁜 세균을 물리칠 수 있어요.",
+            "남은 음식물 쓰레기를 줄이면 지구의 온도를 높이는 온실가스도 줄일 수 있어요. 잔반 없는 날에 도전해 볼까요?"
+        ];
+
+        // 앱 상태
+        let state = {
+            school: null, // { ATPT_OFCDC_SC_CODE, SD_SCHUL_CODE, SCHUL_NM, ORG_RDNMA }
+            currentDate: new Date(),
+            leftover: 0,
+            starRating: 0,
+            tipIndex: 0
+        };
+
+        // DOM 요소
+        const openSearchModalBtn = document.getElementById('openSearchModalBtn');
+        const changeSchoolBtn = document.getElementById('changeSchoolBtn');
+        const closeSearchModalBtn = document.getElementById('closeSearchModalBtn');
+        const searchModal = document.getElementById('searchModal');
+        const schoolSearchInput = document.getElementById('schoolSearchInput');
+        const doSearchBtn = document.getElementById('doSearchBtn');
+        const searchResults = document.getElementById('searchResults');
+
+        const headerSchoolName = document.getElementById('headerSchoolName');
+        const selectedSchoolDisplay = document.getElementById('selectedSchoolDisplay');
+        const selectedSchoolAddr = document.getElementById('selectedSchoolAddr');
+
+        const datePicker = document.getElementById('datePicker');
+        const prevDayBtn = document.getElementById('prevDayBtn');
+        const nextDayBtn = document.getElementById('nextDayBtn');
+
+        const mealContainer = document.getElementById('mealContainer');
+        const calorieBadge = document.getElementById('calorieBadge');
+        const toggleAllergyGuide = document.getElementById('toggleAllergyGuide');
+        const allergyGuideBox = document.getElementById('allergyGuideBox');
+        const allergyArrow = document.getElementById('allergyArrow');
+
+        const foodGroupChecks = document.querySelectorAll('.food-group-check');
+        const missionCountBadge = document.getElementById('missionCountBadge');
+        const missionFeedback = document.getElementById('missionFeedback');
+
+        const studentNameInput = document.getElementById('studentName');
+        const leftoverMinus = document.getElementById('leftoverMinus');
+        const leftoverPlus = document.getElementById('leftoverPlus');
+        const leftoverCountEl = document.getElementById('leftoverCount');
+        const leftoverMsg = document.getElementById('leftoverMsg');
+        const starButtons = document.querySelectorAll('.star-btn');
+        const starLabel = document.getElementById('starLabel');
+        const mealDiaryInput = document.getElementById('mealDiary');
+        const saveDiaryBtn = document.getElementById('saveDiaryBtn');
+        const saveStatus = document.getElementById('saveStatus');
+
+        const tipContent = document.getElementById('tipContent');
+        const nextTipBtn = document.getElementById('nextTipBtn');
+
+        // 날짜 포맷 유틸 (YYYY-MM-DD, YYYYMMDD)
+        function formatDateInput(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+        function formatDateAPI(d) {
+            return formatDateInput(d).replace(/-/g, '');
+        }
+
+        // 알레르기 안내표 초기화
+        function initAllergyGuide() {
+            allergyGuideBox.innerHTML = '';
+            Object.entries(ALLERGY_MAP).forEach(([num, name]) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center space-x-1';
+                div.innerHTML = `<span class="inline-block w-5 h-5 rounded-full bg-amber-200 text-amber-900 font-bold text-center leading-5 text-[10px]">${num}</span><span>${name}</span>`;
+                allergyGuideBox.appendChild(div);
+            });
+        }
+
+        toggleAllergyGuide.addEventListener('click', () => {
+            const isHidden = allergyGuideBox.classList.contains('hidden');
+            allergyGuideBox.classList.toggle('hidden');
+            allergyArrow.textContent = isHidden ? '▲' : '▼';
+        });
+
+        // 학교 검색 모달 열기/닫기
+        function openModal() {
+            searchModal.classList.remove('hidden');
+            schoolSearchInput.focus();
+        }
+        function closeModal() {
+            searchModal.classList.add('hidden');
+        }
+        openSearchModalBtn.addEventListener('click', openModal);
+        changeSchoolBtn.addEventListener('click', openModal);
+        closeSearchModalBtn.addEventListener('click', closeModal);
+
+        // 나이스(NEIS) API: 학교 검색
+        async function searchSchools() {
+            const query = schoolSearchInput.value.trim();
+            if (!query) {
+                searchResults.innerHTML = '<div class="text-center text-rose-500 text-sm py-6">학교 이름을 입력해 주세요!</div>';
+                return;
+            }
+            searchResults.innerHTML = '<div class="text-center text-emerald-600 text-sm py-8">학교를 찾는 중이에요... 🔎</div>';
+
+            try {
+                const url = `https://open.neis.go.kr/hub/schoolInfo?Type=json&pIndex=1&pSize=20&SCHUL_NM=${encodeURIComponent(query)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!data.schoolInfo || !data.schoolInfo[1] || !data.schoolInfo[1].row) {
+                    searchResults.innerHTML = '<div class="text-center text-slate-500 text-sm py-8">검색 결과가 없어요. 정확한 학교 이름을 입력해 보세요.</div>';
+                    return;
+                }
+
+                const schools = data.schoolInfo[1].row;
+                searchResults.innerHTML = '';
+                schools.forEach(s => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full text-left p-3 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 transition';
+                    btn.innerHTML = `
+                        <div class="font-bold text-slate-800 text-sm">${s.SCHUL_NM} <span class="text-xs font-normal text-emerald-600">(${s.SCHUL_KND_SC_NM || ''})</span></div>
+                        <div class="text-xs text-slate-500 mt-0.5">${s.ORG_RDNMA || ''}</div>
+                    `;
+                    btn.addEventListener('click', () => selectSchool(s));
+                    searchResults.appendChild(btn);
+                });
+            } catch (err) {
+                console.error(err);
+                searchResults.innerHTML = '<div class="text-center text-rose-500 text-sm py-6">학교 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>';
+            }
+        }
+
+        doSearchBtn.addEventListener('click', searchSchools);
+        schoolSearchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') searchSchools();
+        });
+
+        // 학교 선택 및 저장
+        function selectSchool(school) {
+            state.school = {
+                ATPT_OFCDC_SC_CODE: school.ATPT_OFCDC_SC_CODE,
+                SD_SCHUL_CODE: school.SD_SCHUL_CODE,
+                SCHUL_NM: school.SCHUL_NM,
+                ORG_RDNMA: school.ORG_RDNMA || ''
+            };
+            localStorage.setItem('selectedSchool_neis', JSON.stringify(state.school));
+            updateSchoolHeader();
+            closeModal();
+            fetchMeal();
+            loadDiary();
+        }
+
+        function updateSchoolHeader() {
+            if (state.school) {
+                headerSchoolName.textContent = state.school.SCHUL_NM;
+                selectedSchoolDisplay.textContent = state.school.SCHUL_NM;
+                selectedSchoolAddr.textContent = state.school.ORG_RDNMA;
+            }
+        }
+
+        // 급식 메뉴 문자열에서 알레르기 번호 파싱 및 배지 변환
+        function parseDishLine(rawLine) {
+            // 예: "친환경기장밥" 또는 "쇠고기미역국(5.6.16)"
+            const match = rawLine.match(/\(([0-9.]+)\)/);
+            let name = rawLine.replace(/\(([0-9.]+)\)/g, '').trim();
+            let allergyNums = [];
+            if (match && match[1]) {
+                allergyNums = match[1]
+                    .split('.')
+                    .map(n => parseInt(n, 10))
+                    .filter(n => !isNaN(n) && ALLERGY_MAP[n]);
+            }
+            return { name, allergyNums };
+        }
+
+        // 나이스(NEIS) API: 급식 식단 조회
+        async function fetchMeal() {
+            if (!state.school) return;
+            const ymd = formatDateAPI(state.currentDate);
+            mealContainer.innerHTML = '<div class="text-center text-amber-600 text-sm py-8">급식 식단을 불러오는 중이에요... 🍱</div>';
+            calorieBadge.classList.add('hidden');
+
+            try {
+                const url = `https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=${state.school.ATPT_OFCDC_SC_CODE}&SD_SCHUL_CODE=${state.school.SD_SCHUL_CODE}&MLSV_YMD=${ymd}`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!data.mealServiceDietInfo || !data.mealServiceDietInfo[1] || !data.mealServiceDietInfo[1].row) {
+                    mealContainer.innerHTML = `
+                        <div class="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                            <div class="text-3xl mb-2">🍽️</div>
+                            <p class="text-sm text-slate-500 font-medium">이 날은 급식 정보가 없어요.</p>
+                            <p class="text-xs text-slate-400 mt-1">(주말, 방학, 공휴일이거나 식단이 아직 등록되지 않았어요)</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                // 보통 중식(MMEAL_SC_CODE === '2') 우선, 없으면 첫 번째 항목
+                const rows = data.mealServiceDietInfo[1].row;
+                const meal = rows.find(r => r.MMEAL_SC_CODE === '2') || rows[0];
+
+                if (meal.CAL_INFO) {
+                    calorieBadge.textContent = meal.CAL_INFO;
+                    calorieBadge.classList.remove('hidden');
+                }
+
+                const dishes = meal.DDISH_NM.split('<br/>').map(d => d.trim()).filter(Boolean);
+                const listEl = document.createElement('ul');
+                listEl.className = 'space-y-2.5';
+
+                dishes.forEach(dish => {
+                    const { name, allergyNums } = parseDishLine(dish);
+                    const li = document.createElement('li');
+                    li.className = 'bg-amber-50/60 border border-amber-100 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+
+                    const allergyHtml = allergyNums.length > 0
+                        ? `<div class="flex flex-wrap gap-1">${allergyNums.map(num => `<span class="text-[11px] bg-white border border-amber-200 text-amber-800 px-2 py-0.5 rounded-full font-medium" title="알레르기 ${num}번">${num}.${ALLERGY_MAP[num]}</span>`).join('')}</div>`
+                        : `<span class="text-[11px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">알레르기 표시 없음</span>`;
+
+                    li.innerHTML = `
+                        <div class="font-bold text-slate-800 text-sm sm:text-base flex items-center space-x-2">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+                            <span>${name}</span>
+                        </div>
+                        ${allergyHtml}
+                    `;
+                    listEl.appendChild(li);
+                });
+
+                mealContainer.innerHTML = '';
+                mealContainer.appendChild(listEl);
+
+            } catch (err) {
+                console.error(err);
+                mealContainer.innerHTML = '<div class="text-center text-rose-500 text-sm py-8">급식 정보를 불러오는 중 오류가 발생했어요.</div>';
+            }
+        }
+
+        // 날짜 변경 이벤트
+        function setDate(newDate) {
+            state.currentDate = newDate;
+            datePicker.value = formatDateInput(newDate);
+            fetchMeal();
+            loadDiary();
+        }
+        prevDayBtn.addEventListener('click', () => {
+            const d = new Date(state.currentDate);
+            d.setDate(d.getDate() - 1);
+            setDate(d);
+        });
+        nextDayBtn.addEventListener('click', () => {
+            const d = new Date(state.currentDate);
+            d.setDate(d.getDate() + 1);
+            setDate(d);
+        });
+        datePicker.addEventListener('change', (e) => {
+            if (e.target.value) {
+                setDate(new Date(e.target.value + 'T00:00:00'));
+            }
+        });
+
+        // 식품구성자전거 체크 업데이트
+        function updateMissionCount() {
+            const checked = Array.from(foodGroupChecks).filter(c => c.checked).length;
+            missionCountBadge.textContent = `${checked} / 6 체크`;
+            if (checked >= 5) {
+                missionFeedback.classList.remove('hidden');
+            } else {
+                missionFeedback.classList.add('hidden');
+            }
+        }
+        foodGroupChecks.forEach(chk => {
+            chk.addEventListener('change', updateMissionCount);
+        });
+
+        // 잔반 개수 버튼
+        function updateLeftoverUI() {
+            leftoverCountEl.textContent = state.leftover;
+            if (state.leftover === 0) {
+                leftoverMsg.textContent = '(싹싹 다 먹었어요! 👏)';
+                leftoverMsg.className = 'text-xs font-normal text-emerald-600 ml-1';
+            } else if (state.leftover <= 2) {
+                leftoverMsg.textContent = '(조금만 더 힘내요!)';
+                leftoverMsg.className = 'text-xs font-normal text-amber-600 ml-1';
+            } else {
+                leftoverMsg.textContent = '(다음엔 골고루 도전!)';
+                leftoverMsg.className = 'text-xs font-normal text-rose-500 ml-1';
+            }
+        }
+        leftoverMinus.addEventListener('click', () => {
+            if (state.leftover > 0) {
+                state.leftover -= 1;
+                updateLeftoverUI();
+            }
+        });
+        leftoverPlus.addEventListener('click', () => {
+            if (state.leftover < 10) {
+                state.leftover += 1;
+                updateLeftoverUI();
+            }
+        });
+
+        // 별점 평가
+        const starTexts = ['별점을 눌러주세요', '노력이 필요해요', '조금 아쉬워요', '보통이에요', '잘 먹었어요!', '완벽한 식습관! 👑'];
+        function updateStarUI(rating) {
+            state.starRating = rating;
+            starButtons.forEach(btn => {
+                const v = parseInt(btn.dataset.star, 10);
+                btn.className = v <= rating ? 'star-btn text-2xl text-amber-400' : 'star-btn text-2xl text-slate-300';
+            });
+            starLabel.textContent = starTexts[rating] || starTexts[0];
+        }
+        starButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                updateStarUI(parseInt(btn.dataset.star, 10));
+            });
+        });
+
+        // 일기 & 미션 로컬 저장소 키
+        function getDiaryKey() {
+            const schoolCode = state.school ? state.school.SD_SCHUL_CODE : 'noschool';
+            return `mealDiary_${schoolCode}_${formatDateAPI(state.currentDate)}`;
+        }
+
+        function saveDiary() {
+            const checkedGroups = Array.from(foodGroupChecks).filter(c => c.checked).map(c => c.id);
+            const record = {
+                studentName: studentNameInput.value.trim(),
+                leftover: state.leftover,
+                starRating: state.starRating,
+                diary: mealDiaryInput.value.trim(),
+                checkedGroups
+            };
+            localStorage.setItem(getDiaryKey(), JSON.stringify(record));
+            if (record.studentName) {
+                localStorage.setItem('lastStudentName', record.studentName);
+            }
+
+            saveStatus.style.opacity = '1';
+            setTimeout(() => {
+                saveStatus.style.opacity = '0';
+            }, 2200);
+        }
+
+        function loadDiary() {
+            const savedName = localStorage.getItem('lastStudentName') || '';
+            const raw = localStorage.getItem(getDiaryKey());
+            if (!raw) {
+                studentNameInput.value = savedName;
+                state.leftover = 0;
+                updateLeftoverUI();
+                updateStarUI(0);
+                mealDiaryInput.value = '';
+                foodGroupChecks.forEach(c => c.checked = false);
+                updateMissionCount();
+                return;
+            }
+            const record = JSON.parse(raw);
+            studentNameInput.value = record.studentName || savedName;
+            state.leftover = record.leftover || 0;
+            updateLeftoverUI();
+            updateStarUI(record.starRating || 0);
+            mealDiaryInput.value = record.diary || '';
+            const setIds = new Set(record.checkedGroups || []);
+            foodGroupChecks.forEach(c => c.checked = setIds.has(c.id));
+            updateMissionCount();
+        }
+
+        saveDiaryBtn.addEventListener('click', saveDiary);
+
+        // 식생활 교육 상식 전환
+        nextTipBtn.addEventListener('click', () => {
+            state.tipIndex = (state.tipIndex + 1) % NUTRITION_TIPS.length;
+            tipContent.textContent = NUTRITION_TIPS[state.tipIndex];
+        });
+
+        // 초기화
+        window.onload = function () {
+            initAllergyGuide();
+            datePicker.value = formatDateInput(state.currentDate);
+            tipContent.textContent = NUTRITION_TIPS[0];
+
+            const savedSchool = localStorage.getItem('selectedSchool_neis');
+            if (savedSchool) {
+                state.school = JSON.parse(savedSchool);
+                updateSchoolHeader();
+                fetchMeal();
+            }
+            loadDiary();
+        };
+    </script>
+</body>
+</html>
